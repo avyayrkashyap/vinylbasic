@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoundCloud Vinyl Player</title>
+    <style>
+        :root {
+            --wood: #5d4037;
+            --wood-light: #8d6e63;
+            --record-black: #1a1a1a;
+            --arm-silver: #cfd8dc;
+            --bg-color: #eceff1;
+            --accent: #ff5500; /* SoundCloud Orange */
+            --text-color: #333;
+            --search-bg: white;
+            --search-border: #ddd;
+            --status-color: #777;
+        }
+
+        /* Dark Mode Variables */
+        body.dark-mode {
+            --bg-color: #1a1a1a;
+            --text-color: #e0e0e0;
+            --search-bg: #2a2a2a;
+            --search-border: #444;
+            --status-color: #aaa;
+            --wood: #3e2723;
+            --wood-light: #5d4037;
+            --arm-silver: #90a4ae;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            flex-direction: column;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* --- URL INPUT BAR --- */
+        .search-bar-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            background: var(--search-bg);
+            padding: 12px;
+            border-radius: 50px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+            z-index: 10;
+            transition: background-color 0.3s ease;
+        }
+
+        .search-bar-container input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 2px solid var(--search-border);
+            border-radius: 30px;
+            outline: none;
+            font-size: 0.95rem;
+            background: var(--search-bg);
+            color: var(--text-color);
+            transition: border-color 0.2s, background-color 0.3s ease, color 0.3s ease;
+            min-width: 0; /* Prevents overflow */
+        }
+
+        .search-bar-container input:focus {
+            border-color: var(--accent);
+        }
+
+        .search-bar-container button {
+            padding: 10px 20px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.1s;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .search-bar-container button:active { 
+            transform: scale(0.95); 
+        }
+
+        .search-bar-container button:focus {
+            outline: none;
+        }
+
+        /* --- TURNTABLE BASE --- */
+        .turntable {
+            width: 420px;
+            height: 360px;
+            max-width: 95vw;
+            max-height: 80vh;
+            aspect-ratio: 420 / 360;
+            background-color: var(--wood);
+            border-radius: 15px;
+            position: relative;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4), inset 0 0 60px rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Detailed Wood Texture */
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0,0,0,0.1) 1px, transparent 1px);
+            background-size: 20px 100%, 100% 10px;
+            transition: background-color 0.3s ease;
+        }
+
+        /* --- VINYL RECORD --- */
+        /* The spinning container */
+        .record-spinner {
+            width: 71.4%; /* 300/420 */
+            height: 83.3%; /* 300/360 */
+            aspect-ratio: 1;
+            max-width: 300px;
+            max-height: 300px;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: transform 1s ease-out;
+            /* This allows us to pause animation smoothly */
+        }
+        
+        .spin-animation {
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin { 
+            100% { 
+                transform: translate(-50%, -50%) rotate(360deg); 
+            } 
+        }
+
+        /* The visual record disc */
+        .record-disc {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: radial-gradient(
+                #111 0%, 
+                #111 30%, 
+                #1a1a1a 31%, 
+                #111 32%, 
+                #1a1a1a 33%, 
+                #111 34%, 
+                #111 40%,
+                #222 100%
+            );
+            box-shadow: 0 0 15px rgba(0,0,0,0.6);
+            position: relative;
+        }
+
+        /* Reflection on vinyl */
+        .record-disc::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.1) 100%);
+            pointer-events: none;
+        }
+
+        /* --- LABEL & ARTWORK --- */
+        .label {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background-color: #333;
+            background-size: cover;
+            background-position: center;
+            border: 2px solid #111;
+            z-index: 2;
+        }
+
+        /* --- CENTER PLAY BUTTON OVERLAY --- */
+        /* This sits ON TOP of the spinning record but does not spin itself (conceptually), 
+           or we counter-animate it. To keep it simple, we put it in a container that sits 
+           absolutely on top of the record-spinner */
+        
+        .controls-overlay {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            z-index: 5;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            /* Hidden by default, shown on hover */
+            opacity: 0; 
+            transition: opacity 0.3s;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(2px);
+        }
+
+        /* Show controls on hover of the RECORD area */
+        .turntable:hover .controls-overlay {
+            opacity: 1;
+        }
+
+        .play-icon {
+            width: 0; 
+            height: 0; 
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-left: 25px solid white;
+            margin-left: 5px;
+            transition: all 0.2s;
+        }
+
+        .pause-icon {
+            width: 20px;
+            height: 30px;
+            border-left: 7px solid white;
+            border-right: 7px solid white;
+            display: none; /* Hidden by default */
+        }
+
+        /* Toggle state classes */
+        .controls-overlay.is-playing .play-icon { display: none; }
+        .controls-overlay.is-playing .pause-icon { display: block; }
+
+        /* Spindle hole */
+        .spindle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: #ccc;
+            border-radius: 50%;
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        /* --- TONEARM --- */
+        .tonearm-base {
+            position: absolute;
+            top: 20px; right: 20px;
+            width: 70px; height: 70px;
+            background: #333;
+            border-radius: 50%;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+            transition: background-color 0.3s ease;
+        }
+
+        body.dark-mode .tonearm-base {
+            background: #1a1a1a;
+        }
+
+        .tonearm {
+            width: 200px;
+            height: 14px;
+            background: linear-gradient(to bottom, #e0e0e0, #999);
+            position: absolute;
+            top: 28px; left: 35px;
+            transform-origin: 0% 50%;
+            transform: rotate(-35deg); /* Resting position */
+            border-radius: 5px;
+            transition: transform 1s ease-in-out;
+            z-index: 4;
+            box-shadow: 5px 5px 10px rgba(0,0,0,0.3);
+        }
+
+        /* The Head shell */
+        .tonearm::after {
+            content: '';
+            position: absolute;
+            right: -15px; top: -3px;
+            width: 40px; height: 22px;
+            background: #222;
+            border-radius: 4px;
+            transform: rotate(15deg);
+        }
+
+        .tonearm.active {
+            transform: rotate(22deg); /* Playing position */
+        }
+
+        /* Status Text */
+        .status-bar {
+            margin-top: 20px;
+            color: var(--status-color);
+            font-size: 0.9rem;
+            font-weight: 500;
+            min-height: 20px;
+            text-align: center;
+            padding: 0 20px;
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+            transition: color 0.3s ease;
+        }
+
+        /* Dark Mode Toggle Switch */
+        .dark-mode-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--search-bg);
+            padding: 8px 15px;
+            border-radius: 25px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: background-color 0.3s ease;
+        }
+
+        .toggle-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-color);
+            user-select: none;
+            transition: color 0.3s ease;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background: #ccc;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            border: 2px solid #999;
+        }
+
+        .toggle-switch.active {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(24px);
+        }
+
+        .dark-mode-toggle:hover .toggle-switch {
+            box-shadow: 0 0 8px rgba(255,85,0,0.4);
+        }
+
+        /* --- MOBILE RESPONSIVE --- */
+        @media (max-width: 768px) {
+            body {
+                padding: 15px 10px;
+            }
+
+            .search-bar-container {
+                padding: 10px;
+                border-radius: 30px;
+                margin-bottom: 25px;
+                gap: 8px;
+            }
+
+            .search-bar-container input {
+                padding: 10px 12px;
+                font-size: 0.85rem;
+            }
+
+            .search-bar-container button {
+                padding: 10px 18px;
+                font-size: 0.85rem;
+            }
+
+            .turntable {
+                width: 100%;
+                max-width: 95vw;
+                height: auto;
+            }
+
+            .status-bar {
+                font-size: 0.8rem;
+                margin-top: 15px;
+                padding: 0 15px;
+            }
+
+            .dark-mode-toggle {
+                top: 10px;
+                right: 10px;
+                padding: 6px 12px;
+            }
+
+            .toggle-label {
+                font-size: 0.75rem;
+            }
+
+            .toggle-switch {
+                width: 45px;
+                height: 24px;
+            }
+
+            .toggle-switch::after {
+                width: 16px;
+                height: 16px;
+            }
+
+            .toggle-switch.active::after {
+                transform: translateX(21px);
+            }
+
+            /* Adjust tonearm for smaller screens */
+            .tonearm-base {
+                width: 50px;
+                height: 50px;
+                top: 15px;
+                right: 15px;
+            }
+
+            .tonearm {
+                width: 160px;
+                height: 12px;
+                top: 19px;
+                left: 25px;
+            }
+
+            .tonearm::after {
+                width: 35px;
+                height: 20px;
+                right: -12px;
+            }
+
+            /* Adjust label size */
+            .label {
+                width: 90px;
+                height: 90px;
+            }
+
+            .controls-overlay {
+                width: 90px;
+                height: 90px;
+            }
+
+            .play-icon {
+                border-top-width: 12px;
+                border-bottom-width: 12px;
+                border-left-width: 20px;
+            }
+
+            .pause-icon {
+                width: 16px;
+                height: 24px;
+                border-left-width: 5px;
+                border-right-width: 5px;
+            }
+
+            .spindle {
+                width: 6px;
+                height: 6px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 10px 8px;
+            }
+
+            .search-bar-container {
+                flex-direction: column;
+                border-radius: 20px;
+                padding: 12px;
+                gap: 10px;
+            }
+
+            .search-bar-container input {
+                width: 100%;
+                padding: 12px 15px;
+                font-size: 0.9rem;
+            }
+
+            .search-bar-container button {
+                width: 100%;
+                padding: 12px;
+                font-size: 0.95rem;
+            }
+
+            .turntable {
+                max-width: 98vw;
+            }
+
+            .status-bar {
+                font-size: 0.75rem;
+                margin-top: 12px;
+                padding: 0 10px;
+            }
+
+            .tonearm {
+                width: 140px;
+            }
+
+            .label {
+                width: 80px;
+                height: 80px;
+            }
+
+            .controls-overlay {
+                width: 80px;
+                height: 80px;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .turntable {
+                max-width: 100vw;
+            }
+
+            .tonearm {
+                width: 120px;
+                height: 10px;
+            }
+
+            .label {
+                width: 70px;
+                height: 70px;
+            }
+
+            .controls-overlay {
+                width: 70px;
+                height: 70px;
+            }
+        }
+
+        /* Prevent text selection on mobile for better UX */
+        .turntable,
+        .controls-overlay,
+        .search-bar-container button {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        /* Hide SC Iframe */
+        #sc-widget {
+            opacity: 0;
+            position: absolute;
+            z-index: -1;
+            height: 1px; width: 1px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dark Mode Toggle -->
+    <div class="dark-mode-toggle">
+        <span class="toggle-label">DARK</span>
+        <div class="toggle-switch" id="dark-mode-toggle" onclick="toggleDarkMode()"></div>
+    </div>
+
+    <!-- URL INPUT BAR -->
+    <div class="search-bar-container">
+        <input type="text" id="url-input" placeholder="Paste SoundCloud track URL here..." autocomplete="off">
+        <button id="load-button" onclick="loadFromURL()">LOAD</button>
+    </div>
+
+    <!-- PLAYER -->
+    <div class="turntable">
+        
+        <!-- The Rotating Record Assembly -->
+        <div class="record-spinner" id="spinner">
+            <div class="record-disc"></div>
+            <div class="label" id="album-art"></div>
+        </div>
+
+        <!-- The Static Controls (Centered) -->
+        <div class="controls-overlay" id="play-btn-overlay" onclick="togglePlayback()">
+            <div class="play-icon"></div>
+            <div class="pause-icon"></div>
+        </div>
+        <div class="spindle"></div>
+
+        <!-- The Arm -->
+        <div class="tonearm-base">
+            <div class="tonearm" id="arm"></div>
+        </div>
+    </div>
+
+    <div class="status-bar" id="status">Select a track to spin</div>
+
+    <!-- SoundCloud Widget API Iframe -->
+    <iframe id="sc-widget" 
+            src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/293&auto_play=false&visual=true" 
+            scrolling="no" frameborder="0" allow="autoplay">
+    </iframe>
+
+    <!-- Import SC Widget API -->
+    <script src="https://w.soundcloud.com/player/api.js"></script>
+
+    <script>
+        // Wait for SC API to load
+        let widget;
+        let isWidgetReady = false;
+
+        // 1. Setup Variables
+        const iframeElement = document.querySelector('#sc-widget');
+        
+        // UI References
+        const spinner = document.getElementById('spinner');
+        const arm = document.getElementById('arm');
+        const albumArt = document.getElementById('album-art');
+        const overlay = document.getElementById('play-btn-overlay');
+        const statusDisplay = document.getElementById('status');
+        const urlInput = document.getElementById('url-input');
+        const darkModeToggle = document.getElementById('dark-mode-toggle');
+
+        let isPlaying = false;
+
+        // Initialize dark mode from localStorage
+        function initDarkMode() {
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            if (isDarkMode) {
+                document.body.classList.add('dark-mode');
+                if (darkModeToggle) {
+                    darkModeToggle.classList.add('active');
+                }
+            }
+        }
+
+        // Toggle dark mode
+        function toggleDarkMode() {
+            const isDarkMode = document.body.classList.toggle('dark-mode');
+            if (darkModeToggle) {
+                darkModeToggle.classList.toggle('active', isDarkMode);
+            }
+            localStorage.setItem('darkMode', isDarkMode);
+        }
+
+        // Initialize dark mode on load
+        initDarkMode();
+
+        // Initialize widget when API is ready
+        function initWidget() {
+            if (typeof SC !== 'undefined' && SC.Widget) {
+                widget = SC.Widget(iframeElement);
+                isWidgetReady = true;
+
+                // 2. Initialize Widget Events
+                widget.bind(SC.Widget.Events.READY, function() {
+                    console.log('SC Widget Ready');
+                });
+
+                widget.bind(SC.Widget.Events.PLAY, function() {
+                    isPlaying = true;
+                    updateUIState(true);
+                    updateMetadata();
+                });
+
+                widget.bind(SC.Widget.Events.PAUSE, function() {
+                    isPlaying = false;
+                    updateUIState(false);
+                });
+
+                widget.bind(SC.Widget.Events.FINISH, function() {
+                    isPlaying = false;
+                    updateUIState(false);
+                });
+
+                widget.bind(SC.Widget.Events.ERROR, function() {
+                    statusDisplay.innerText = "Error loading track. Check URL.";
+                    updateUIState(false);
+                });
+            } else {
+                // Retry if API not loaded yet
+                setTimeout(initWidget, 100);
+            }
+        }
+
+        // Start initialization
+        initWidget();
+
+        // 3. Core Logic Functions
+
+        function loadTrack(url) {
+            if (!isWidgetReady || !widget) {
+                statusDisplay.innerText = "Widget not ready yet...";
+                setTimeout(() => loadTrack(url), 500);
+                return;
+            }
+
+            statusDisplay.innerText = "Fetching Vinyl...";
+            updateUIState(false); // Reset arm/spin
+
+            // Load sound into widget - correct API signature
+            widget.load(url, {
+                auto_play: true
+            });
+            
+            // Metadata will be loaded via READY event and updateMetadata()
+            setTimeout(updateMetadata, 1500);
+        }
+
+        // Load track from URL input
+        function loadFromURL() {
+            const url = urlInput.value.trim();
+            
+            if (!url) {
+                alert("Please enter a SoundCloud track URL");
+                return;
+            }
+
+            // Validate SoundCloud URL
+            if (!url.includes('soundcloud.com')) {
+                alert("Please enter a valid SoundCloud URL (e.g., https://soundcloud.com/artist/track-name)");
+                return;
+            }
+
+            // Load the track
+            loadTrack(url);
+        }
+
+        // Handle Enter key in URL input
+        urlInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                loadFromURL();
+            }
+        });
+
+        function togglePlayback() {
+            if (!isWidgetReady || !widget) {
+                statusDisplay.innerText = "Widget not ready yet...";
+                return;
+            }
+            widget.toggle(); // Toggles between play and pause
+        }
+
+        // 4. Visual Sync Functions
+
+        function updateUIState(playing) {
+            if (playing) {
+                // Move Arm On
+                arm.classList.add('active');
+                // Show Pause Icon
+                overlay.classList.add('is-playing');
+                
+                // Start Spin (delay slightly to match arm drop)
+                setTimeout(() => {
+                    if(isPlaying) spinner.classList.add('spin-animation');
+                }, 500);
+
+                statusDisplay.innerText = "Now Playing";
+            } else {
+                // Stop Spin
+                spinner.classList.remove('spin-animation');
+                // Show Play Icon
+                overlay.classList.remove('is-playing');
+
+                // Move Arm Off (delay slightly)
+                setTimeout(() => {
+                    if(!isPlaying) arm.classList.remove('active');
+                }, 100);
+
+                statusDisplay.innerText = "Paused";
+            }
+        }
+
+        function updateMetadata() {
+            if (!isWidgetReady || !widget) {
+                return;
+            }
+            
+            widget.getCurrentSound(function(sound) {
+                if (sound) {
+                    // Update Status text
+                    statusDisplay.innerText = `${sound.title} - ${sound.user.username}`;
+                    
+                    // Update Album Art
+                    let artUrl = sound.artwork_url;
+                    if (artUrl) {
+                        // Request higher resolution image (t500x500 instead of default large)
+                        artUrl = artUrl.replace('large', 't500x500');
+                        albumArt.style.backgroundImage = `url('${artUrl}')`;
+                        albumArt.style.backgroundColor = 'transparent';
+                    } else {
+                        // Fallback for tracks with no art (use user avatar)
+                        if(sound.user && sound.user.avatar_url) {
+                            albumArt.style.backgroundImage = `url('${sound.user.avatar_url}')`;
+                            albumArt.style.backgroundColor = 'transparent';
+                        } else {
+                            albumArt.style.backgroundImage = 'none';
+                            albumArt.style.backgroundColor = "#333";
+                        }
+                    }
+                } else {
+                    console.log('No sound metadata available yet');
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>
